@@ -763,6 +763,86 @@ function mk(){var b=document.createElement('button');b.type='button';b.className
 [].forEach.call(document.querySelectorAll('.card'),function(c){var m=c.querySelector('a.more');var b=mk();if(m)m.after(b);else c.appendChild(b)});
 })();
 </script>
+<style id="search-css">
+header .w{position:relative}
+.sbtn{position:absolute;right:0;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid #ffffff55;border-radius:999px;background:#ffffff14;color:#fff;font:600 14px/1.2 system-ui,sans-serif;cursor:pointer}
+.sbtn:hover,.sbtn:focus-visible{background:var(--dv-yellow);border-color:var(--dv-yellow);color:#003359;outline:none}
+.sbtn svg{width:17px;height:17px;flex:none}.sbtn kbd{font:600 11px system-ui,sans-serif;border:1px solid currentColor;border-radius:4px;padding:0 5px;opacity:.7}
+@media (max-width:860px){.sbtn{padding:8px 10px}.sbtn .sl,.sbtn kbd{display:none}header .w{padding-right:48px}}
+.spanel{position:fixed;left:0;right:0;top:var(--hh,170px);bottom:0;z-index:40;background:#00152966;display:none}
+.spanel.on{display:block}
+.sbox{max-width:860px;margin:0 auto;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-top:0;border-radius:0 0 12px 12px;box-shadow:0 12px 32px #0004;display:flex;flex-direction:column;max-height:calc(100vh - var(--hh,170px) - 24px)}
+.sbar{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--bd)}
+.sbar svg{width:20px;height:20px;color:var(--mu);flex:none}
+.sbar input{flex:1;min-width:0;border:0;background:transparent;color:var(--tx);font:16px system-ui,sans-serif;outline:none;padding:6px 0}
+.sclose{border:0;background:none;color:var(--mu);font:600 14px system-ui,sans-serif;cursor:pointer;padding:6px}
+.sinfo{padding:8px 14px;font-size:13px;color:var(--mu);border-bottom:1px solid var(--bd)}
+.sres{overflow:auto;padding:4px 0;margin:0;list-style:none}
+.sres li{margin:0}
+.sres a{display:block;padding:10px 14px;text-decoration:none;color:var(--tx);border-left:4px solid transparent}
+.sres a:hover,.sres a.act{background:var(--bg);border-left-color:var(--dv-yellow)}
+.sres .st{display:block;font-weight:700;color:var(--hd);font-size:14.5px;line-height:1.35}
+.sres .sm{display:block;font-size:12px;color:var(--mu);margin-top:2px}
+.sres .ss{display:block;font-size:13px;margin-top:3px;color:var(--tx);opacity:.85}
+.sres mark{background:#FAC83266;color:inherit;border-radius:2px;padding:0 1px}
+.sflash{animation:sflash 2s ease-out}@keyframes sflash{0%,40%{box-shadow:0 0 0 4px var(--dv-yellow)}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sres mark{background:#FAC83255}}
+</style>
+<script id="search-js">
+/* Zoekfunctie: doorzoekt alle nieuwsberichten en kort-nieuwsitems op alle tabbladen */
+(function(){
+var hw=document.querySelector('header .w');if(!hw)return;
+var IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+var btn=document.createElement('button');btn.type='button';btn.className='sbtn';btn.setAttribute('aria-label','Zoeken in het rapport');
+btn.innerHTML=IC+'<span class="sl">Zoeken</span><kbd>/</kbd>';hw.appendChild(btn);
+var pan=document.createElement('div');pan.className='spanel';pan.setAttribute('role','dialog');pan.setAttribute('aria-label','Zoeken');
+pan.innerHTML='<div class="sbox"><div class="sbar">'+IC+'<input type="search" placeholder="Zoek op product, CVE, organisatie, land…" aria-label="Zoekterm" autocomplete="off"><button type="button" class="sclose">Sluiten</button></div><div class="sinfo"></div><ul class="sres"></ul></div>';
+document.body.appendChild(pan);
+var inp=pan.querySelector('input'),res=pan.querySelector('.sres'),info=pan.querySelector('.sinfo');
+function norm(s){return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ')}
+function txt(el){return el?el.textContent.replace(/\s+/g,' ').trim():''}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+var idx=null,n=0;
+function build(){idx=[].map.call(document.querySelectorAll('article.item,li[data-type]'),function(el){
+  if(!el.id)el.id='zk-'+(++n);
+  var t=txt(el.querySelector('h3'))||txt(el.querySelector('b'))||txt(el).slice(0,120);
+  var meta=txt(el.querySelector('.meta'));var pg=el.closest('.page');
+  var tabn=pg?txt(document.querySelector('.tabs a[data-p="'+pg.id+'"]')):'';
+  var c=el.cloneNode(true);[].forEach.call(c.querySelectorAll('.tag,.sev,.meta,.src,.shr,summary,h3'),function(x){x.remove()});var body=txt(c);
+  return {el:el,id:el.id,t:t,nt:norm(t),meta:meta,body:body,nb:norm(t+' '+body+' '+meta+' '+txt(el.querySelector('.tag.red,.tag:not(.new)'))+' '+(el.dataset.topics||'')+' '+(el.dataset.type||'')),d:el.dataset.date||'',tab:tabn}})}
+function hl(s,ws){var out=esc(s);ws.forEach(function(w){if(w.length<2)return;var re=new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig');out=out.replace(re,'<mark>$1</mark>')});return out}
+function snip(body,w){var nb=norm(body),i=nb.indexOf(w);if(i<0)return body.slice(0,160)+'…';var s=Math.max(0,i-70);return (s?'…':'')+body.slice(s,s+180)+'…'}
+var act=-1;
+function run(){if(!idx)build();var q=norm(inp.value.trim());res.innerHTML='';act=-1;
+  if(q.length<2){info.textContent='Typ minstens twee tekens. Je doorzoekt '+idx.length+' berichten op alle tabbladen.';return}
+  var ws=q.split(' ').filter(Boolean);
+  var hits=idx.filter(function(x){return ws.every(function(w){return x.nb.indexOf(w)>=0||x.nt.indexOf(w)>=0})});
+  hits.forEach(function(x){x.sc=ws.filter(function(w){return x.nt.indexOf(w)>=0}).length});
+  hits.sort(function(a,b){return b.sc-a.sc||(a.d<b.d?1:a.d>b.d?-1:0)});
+  info.textContent=hits.length?hits.length+(hits.length===1?' resultaat':' resultaten')+(hits.length>40?' (eerste 40 getoond)':''):'Geen resultaten voor deze zoekterm.';
+  var raw=inp.value.trim().split(/\s+/);
+  res.innerHTML=hits.slice(0,40).map(function(x){return '<li><a href="#'+x.id+'" data-id="'+x.id+'"><span class="st">'+hl(x.t,raw)+'</span><span class="sm">'+esc(x.tab)+(x.meta?' · '+esc(x.meta):'')+'</span><span class="ss">'+hl(snip(x.body,ws[0]),raw)+'</span></a></li>'}).join('')}
+function openP(){pan.classList.add('on');btn.setAttribute('aria-expanded','true');if(!idx)build();run();setTimeout(function(){inp.focus()},20)}
+function closeP(){pan.classList.remove('on');btn.setAttribute('aria-expanded','false')}
+function go(id){var el=document.getElementById(id);if(!el)return;closeP();
+  if(el.classList.contains('fhide')){var pg=el.closest('.page'),r=pg&&pg.querySelector('.freset');if(r)r.click()}
+  var d=el.querySelector('details');if(d)d.open=true;
+  if(location.hash==='#'+id){var pg2=el.closest('.page');if(pg2&&!pg2.classList.contains('on'))location.hash='#'+pg2.id;setTimeout(function(){location.hash='#'+id},20);setTimeout(function(){el.scrollIntoView({behavior:'smooth',block:'start'})},60)}
+  else location.hash='#'+id;
+  el.classList.remove('sflash');void el.offsetWidth;el.classList.add('sflash')}
+btn.addEventListener('click',function(){pan.classList.contains('on')?closeP():openP()});
+pan.querySelector('.sclose').addEventListener('click',closeP);
+pan.addEventListener('click',function(e){if(e.target===pan){closeP();return}var a=e.target.closest('.sres a');if(a){e.preventDefault();go(a.dataset.id)}});
+var tm;inp.addEventListener('input',function(){clearTimeout(tm);tm=setTimeout(run,120)});
+inp.addEventListener('keydown',function(e){var as=res.querySelectorAll('a');
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!as.length)return;act=(act+(e.key==='ArrowDown'?1:-1)+as.length)%as.length;
+    [].forEach.call(as,function(a,i){a.classList.toggle('act',i===act)});as[act].scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'){e.preventDefault();var a=as[act>=0?act:0];if(a)go(a.dataset.id)}});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&pan.classList.contains('on')){closeP();btn.focus()}
+  else if(e.key==='/'&&!pan.classList.contains('on')&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')){e.preventDefault();openP()}});
+})();
+</script>
 <script>/* anonieme bezoekerstelling: geen cookies, geen IP-opslag */
 (function(){try{var r="";try{r=new URL(document.referrer).hostname}catch(e){}
 var i=new Image();i.src="https://divanews.report/hit.php?s=vcdv&r="+encodeURIComponent(r)+"&t="+Date.now()}catch(e){}})();
